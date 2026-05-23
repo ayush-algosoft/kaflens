@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KafLens — Kafka Observability</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"></span>
+      <h1>KafLens</h1>
+      <span class="env" id="cluster-name">—</span>
+    </div>
+    <div class="status">
+      <span id="ws-status" class="pill pill-down">ws: disconnected</span>
+      <span id="last-update" class="muted">no data yet</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab"        data-tab="lag">Consumer lag</button>
+    <button class="tab"        data-tab="throughput">Throughput</button>
+    <button class="tab"        data-tab="partitions">Partitions</button>
+    <button class="tab"        data-tab="incidents">Incidents</button>
+  </nav>
+
+  <main>
+    <section id="tab-overview" class="tab-panel active">
+      <div class="grid">
+        <div class="card">
+          <h3>Brokers</h3>
+          <div id="brokers" class="kv">—</div>
+        </div>
+        <div class="card">
+          <h3>Topics</h3>
+          <div id="topics-summary" class="kv">—</div>
+        </div>
+        <div class="card">
+          <h3>Consumer groups</h3>
+          <div id="groups-summary" class="kv">—</div>
+        </div>
+        <div class="card">
+          <h3>Open incidents</h3>
+          <div id="incidents-summary" class="kv">—</div>
+        </div>
+      </div>
+
+      <div class="card wide">
+        <h3>Recent activity (WebSocket tail)</h3>
+        <pre id="event-tail" class="tail">connecting…</pre>
+      </div>
+    </section>
+
+    <section id="tab-lag" class="tab-panel">
+      <h3>Per-group lag (sum across partitions, latest sample)</h3>
+      <table class="data" id="lag-table">
+        <thead><tr><th>Group</th><th>Topic</th><th>Lag</th><th>As of</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="tab-throughput" class="tab-panel">
+      <h3>Topic throughput (messages/sec, 5 min window, 30 s buckets)</h3>
+      <table class="data" id="throughput-table">
+        <thead><tr><th>Topic</th><th>Latest msg/s</th><th>Peak msg/s</th><th>Avg msg/s</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="tab-partitions" class="tab-panel">
+      <h3>Partition load (last 5 min, sorted by traffic)</h3>
+      <table class="data" id="partitions-table">
+        <thead><tr><th>Topic</th><th>Partition</th><th>Messages in window</th><th>Heat</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="tab-incidents" class="tab-panel">
+      <h3>Incidents</h3>
+      <div class="controls">
+        <label>Status:
+          <select id="incidents-filter">
+            <option value="">all</option>
+            <option value="open" selected>open</option>
+            <option value="acknowledged">acknowledged</option>
+            <option value="resolved">resolved</option>
+          </select>
+        </label>
+        <button id="incidents-refresh">refresh</button>
+      </div>
+      <table class="data" id="incidents-table">
+        <thead><tr><th>Kind</th><th>Severity</th><th>Subject</th><th>Summary</th><th>Status</th><th>Opened</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

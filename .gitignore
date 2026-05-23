@@ -1,0 +1,42 @@
+# Build artifacts
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+*.prof
+coverage.txt
+coverage.html
+
+# Go workspace
+/vendor/
+go.work
+go.work.sum
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local config / secrets
+.env
+.env.local
+configs/*.local.yaml
+
+# Data volumes (when bind-mounted)
+/data/
+/.docker-data/
+
+# Logs
+*.log
+
+# Temp
+/tmp/
+/.tmp/
+
+# Tooling sessions / brief (kept locally but not committed)
+/instructions.txt
+/.claude/

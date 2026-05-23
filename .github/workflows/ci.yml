@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: timescale/timescaledb:2.17.1-pg16
+        env:
+          POSTGRES_USER: kaflens
+          POSTGRES_PASSWORD: kaflens
+          POSTGRES_DB: kaflens_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kaflens -d kaflens"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: true
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: |
+          mkdir -p bin
+          go build -trimpath -o bin/ ./cmd/...
+
+      - name: go test
+        env:
+          KAFLENS_TEST_POSTGRES_DSN: postgres://kaflens:kaflens@localhost:5432/kaflens_test?sslmode=disable
+        run: go test -race -count=1 ./...
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: build collector image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          build-args: SERVICE=collector
+          tags: kaflens/collector:ci
+      - name: build api image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          build-args: SERVICE=api
+          tags: kaflens/api:ci
+      - name: build detector image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          build-args: SERVICE=detector
+          tags: kaflens/detector:ci
