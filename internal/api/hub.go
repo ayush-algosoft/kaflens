@@ -9,7 +9,7 @@ import (
 	"github.com/gorilla/websocket"
 	"go.uber.org/zap"
 
-	"github.com/kaflens/kaflens/internal/pubsub"
+	"github.com/ayush-algosoft/kaflens/internal/pubsub"
 )
 
 // Hub fans out NATS messages to every connected WebSocket client. It's

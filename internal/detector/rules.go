@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/kaflens/kaflens/internal/models"
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 // ---------------------------------------------------------------------------

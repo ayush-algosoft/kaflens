@@ -1,4 +1,4 @@
-module github.com/kaflens/kaflens
+module github.com/ayush-algosoft/kaflens
 
 go 1.23
 

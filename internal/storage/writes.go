@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/kaflens/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/models"
 )
 
 // UpsertCluster records that we've seen a cluster. Idempotent.

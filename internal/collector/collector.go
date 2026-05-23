@@ -22,10 +22,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kaflens/kaflens/internal/kafka"
-	"github.com/kaflens/kaflens/internal/models"
-	"github.com/kaflens/kaflens/internal/pubsub"
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/kafka"
+	"github.com/ayush-algosoft/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/pubsub"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 // Collector polls Kafka on an interval, writes a snapshot to TimescaleDB,

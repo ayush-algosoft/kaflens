@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
 
-	"github.com/kaflens/kaflens/internal/kafka"
-	"github.com/kaflens/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/kafka"
+	"github.com/ayush-algosoft/kaflens/internal/models"
 )
 
 // fakeScraper lets us drive buildSnapshot without a real Kafka cluster.

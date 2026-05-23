@@ -210,10 +210,10 @@ Unit tests pass without infrastructure:
 
 ```text
 $ go test ./...
-ok  github.com/kaflens/kaflens/internal/api         (cached)
-ok  github.com/kaflens/kaflens/internal/collector   0.169s
-ok  github.com/kaflens/kaflens/internal/detector    0.176s
-ok  github.com/kaflens/kaflens/internal/storage     (cached)
+ok  github.com/ayush-algosoft/kaflens/internal/api         (cached)
+ok  github.com/ayush-algosoft/kaflens/internal/collector   0.169s
+ok  github.com/ayush-algosoft/kaflens/internal/detector    0.176s
+ok  github.com/ayush-algosoft/kaflens/internal/storage     (cached)
 ```
 
 Storage integration tests pass against a Timescale whose database name
@@ -230,7 +230,7 @@ $ KAFLENS_TEST_POSTGRES_DSN="postgres://kaflens:kaflens@localhost:5432/kaflens_t
 === RUN   TestUpsertOpenIncident
 --- PASS: TestUpsertOpenIncident (0.12s)
 PASS
-ok  github.com/kaflens/kaflens/internal/storage     0.565s
+ok  github.com/ayush-algosoft/kaflens/internal/storage     0.565s
 ```
 
 ## Issues surfaced during verification

@@ -3,7 +3,7 @@ package detector
 import (
 	"time"
 
-	"github.com/kaflens/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/models"
 )
 
 // healthySnapshot returns a minimal, well-formed SnapshotPayload that

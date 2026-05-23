@@ -12,7 +12,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
 
-	"github.com/kaflens/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/models"
 )
 
 // Scraper is what the collector calls. Implemented by *AdminClient against a

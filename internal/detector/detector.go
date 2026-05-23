@@ -20,9 +20,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kaflens/kaflens/internal/models"
-	"github.com/kaflens/kaflens/internal/pubsub"
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/pubsub"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 // Rule examines one snapshot and may return zero or more findings.

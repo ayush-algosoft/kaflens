@@ -13,12 +13,12 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kaflens/kaflens/internal/collector"
-	"github.com/kaflens/kaflens/internal/config"
-	kafkacli "github.com/kaflens/kaflens/internal/kafka"
-	"github.com/kaflens/kaflens/internal/obs"
-	"github.com/kaflens/kaflens/internal/pubsub"
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/collector"
+	"github.com/ayush-algosoft/kaflens/internal/config"
+	kafkacli "github.com/ayush-algosoft/kaflens/internal/kafka"
+	"github.com/ayush-algosoft/kaflens/internal/obs"
+	"github.com/ayush-algosoft/kaflens/internal/pubsub"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 var (

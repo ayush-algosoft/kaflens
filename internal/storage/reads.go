@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/kaflens/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/models"
 )
 
 // ListBrokers returns every broker we've ever seen for a cluster, sorted by id.

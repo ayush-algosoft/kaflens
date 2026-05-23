@@ -18,7 +18,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 type Server struct {

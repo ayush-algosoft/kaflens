@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/kaflens/kaflens/internal/models"
-	"github.com/kaflens/kaflens/internal/storage"
+	"github.com/ayush-algosoft/kaflens/internal/models"
+	"github.com/ayush-algosoft/kaflens/internal/storage"
 )
 
 // dsn returns the test database DSN, or skips the test when not set.

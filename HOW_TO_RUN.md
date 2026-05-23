@@ -416,10 +416,10 @@ go test ./...
 **Expected output:**
 
 ```
-ok  github.com/kaflens/kaflens/internal/api         0.4s
-ok  github.com/kaflens/kaflens/internal/collector   0.2s
-ok  github.com/kaflens/kaflens/internal/detector    0.2s
-ok  github.com/kaflens/kaflens/internal/storage     0.2s   # integration tests are skipped without a DSN
+ok  github.com/ayush-algosoft/kaflens/internal/api         0.4s
+ok  github.com/ayush-algosoft/kaflens/internal/collector   0.2s
+ok  github.com/ayush-algosoft/kaflens/internal/detector    0.2s
+ok  github.com/ayush-algosoft/kaflens/internal/storage     0.2s   # integration tests are skipped without a DSN
 ```
 
 ### Race detector
@@ -467,7 +467,7 @@ go test -v ./internal/storage/...
 === RUN   TestUpsertOpenIncident
 --- PASS: TestUpsertOpenIncident (0.12s)
 PASS
-ok  github.com/kaflens/kaflens/internal/storage     0.565s
+ok  github.com/ayush-algosoft/kaflens/internal/storage     0.565s
 ```
 
 ---
