@@ -16,8 +16,8 @@ package collector
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"sync"
 	"time"
 
 	"go.uber.org/zap"
@@ -28,23 +28,20 @@ import (
 	"github.com/kaflens/kaflens/internal/storage"
 )
 
+// Collector polls Kafka on an interval, writes a snapshot to TimescaleDB,
+// and publishes a lightweight copy of the snapshot to NATS. Methods on
+// Collector are called from a single goroutine (Run); no internal locking.
 type Collector struct {
 	cluster string
 	scraper kafka.Scraper
 	store   *storage.Store
 	bus     *pubsub.Client
 	log     *zap.Logger
+	metrics *Metrics
 
-	// previous scrape's per-partition log_end. Used to compute messages_in.
-	prevEndMu sync.Mutex
-	prevEnd   map[partitionKey]int64
-
-	// previous per-group state, for rebalance detection.
-	prevGroupStateMu sync.Mutex
-	prevGroupState   map[string]string
-
-	// Metrics — wired up by the constructor's parent (cmd/collector).
-	Metrics *Metrics
+	// Previous scrape state — used to compute deltas and detect rebalances.
+	prevEnd        map[partitionKey]int64
+	prevGroupState map[string]string
 }
 
 type partitionKey struct {
@@ -52,13 +49,14 @@ type partitionKey struct {
 	partition int32
 }
 
-func New(cluster string, scraper kafka.Scraper, store *storage.Store, bus *pubsub.Client, log *zap.Logger) *Collector {
+func New(cluster string, scraper kafka.Scraper, store *storage.Store, bus *pubsub.Client, log *zap.Logger, metrics *Metrics) *Collector {
 	return &Collector{
 		cluster:        cluster,
 		scraper:        scraper,
 		store:          store,
 		bus:            bus,
 		log:            log,
+		metrics:        metrics,
 		prevEnd:        make(map[partitionKey]int64),
 		prevGroupState: make(map[string]string),
 	}
@@ -81,14 +79,10 @@ func (c *Collector) Run(ctx context.Context, interval time.Duration) error {
 		case <-t.C:
 			if err := c.pollOnce(ctx); err != nil {
 				c.log.Error("scrape failed", zap.Error(err))
-				if c.Metrics != nil {
-					c.Metrics.ScrapeErrors.Inc()
-				}
+				c.metrics.ScrapeErrors.Inc()
 				continue
 			}
-			if c.Metrics != nil {
-				c.Metrics.ScrapesOK.Inc()
-			}
+			c.metrics.ScrapesOK.Inc()
 		}
 	}
 }
@@ -115,20 +109,20 @@ func (c *Collector) pollOnce(parent context.Context) error {
 		return fmt.Errorf("write snapshot: %w", err)
 	}
 
+	// Strip per-partition offsets from the NATS payload — subscribers don't
+	// need them for live updates, and they're the bulkiest part of a snapshot.
+	light := *snap
+	light.Offsets = nil
+	body, err := json.Marshal(&light)
+	if err != nil {
+		return fmt.Errorf("marshal snapshot: %w", err)
+	}
 	evt := models.Event{
 		Type:    "snapshot",
 		Cluster: c.cluster,
 		Ts:      start,
+		Payload: body,
 	}
-	// We deliberately keep the NATS payload light — large snapshots can stress
-	// subscribers. The api re-reads detail from Postgres on demand.
-	light := lightSnapshot(snap)
-	body, err := jsonEncode(light)
-	if err != nil {
-		return err
-	}
-	evt.Payload = body
-
 	if err := c.bus.Publish(pubsub.SnapshotSubject(c.cluster), evt); err != nil {
 		c.log.Warn("publish snapshot", zap.Error(err))
 	}
@@ -141,10 +135,8 @@ func (c *Collector) pollOnce(parent context.Context) error {
 		zap.Int("lag_rows", len(snap.Lags)),
 		zap.Duration("elapsed", time.Since(start)),
 	)
-	if c.Metrics != nil {
-		c.Metrics.LastScrapeSeconds.Set(time.Since(start).Seconds())
-		c.Metrics.LastScrapeUnix.Set(float64(time.Now().Unix()))
-	}
+	c.metrics.LastScrapeSeconds.Set(time.Since(start).Seconds())
+	c.metrics.LastScrapeUnix.Set(float64(time.Now().Unix()))
 	return nil
 }
 
@@ -172,10 +164,6 @@ func (c *Collector) buildSnapshot(ctx context.Context, ts time.Time) (*models.Sn
 	if err != nil {
 		return nil, fmt.Errorf("end offsets: %w", err)
 	}
-	startOffsets, err := c.scraper.LogStartOffsets(ctx, topicNames)
-	if err != nil {
-		return nil, fmt.Errorf("start offsets: %w", err)
-	}
 
 	groups, err := c.scraper.ConsumerGroups(ctx)
 	if err != nil {
@@ -183,16 +171,12 @@ func (c *Collector) buildSnapshot(ctx context.Context, ts time.Time) (*models.Sn
 	}
 
 	// Per-partition offset samples + messages_in delta.
-	c.prevEndMu.Lock()
-	defer c.prevEndMu.Unlock()
 	offsetRows := make([]models.PartitionOffset, 0, len(endOffsets))
 	for tp, end := range endOffsets {
-		startOff := startOffsets[tp]
 		key := partitionKey{topic: tp.Topic, partition: tp.Partition}
 		var delta int64
 		if prev, ok := c.prevEnd[key]; ok {
-			d := end - prev
-			if d > 0 {
+			if d := end - prev; d > 0 {
 				delta = d
 			}
 		}
@@ -202,7 +186,6 @@ func (c *Collector) buildSnapshot(ctx context.Context, ts time.Time) (*models.Sn
 			Cluster:    c.cluster,
 			Topic:      tp.Topic,
 			Partition:  tp.Partition,
-			LogStart:   startOff,
 			LogEnd:     end,
 			MessagesIn: delta,
 		})
@@ -266,8 +249,6 @@ func (c *Collector) buildSnapshot(ctx context.Context, ts time.Time) (*models.Sn
 	}
 
 	// Per-group state samples, with rebalance edge detection.
-	c.prevGroupStateMu.Lock()
-	defer c.prevGroupStateMu.Unlock()
 	groupSamples := make([]models.GroupStateSample, 0, len(groups))
 	for _, g := range groups {
 		prev := c.prevGroupState[g.GroupID]
@@ -297,13 +278,4 @@ func (c *Collector) buildSnapshot(ctx context.Context, ts time.Time) (*models.Sn
 		BrokerSamples:  brokerSamples,
 		GroupSamples:   groupSamples,
 	}, nil
-}
-
-// lightSnapshot strips the bulkiest field — per-partition offsets — when
-// publishing to NATS. WebSocket clients consume the lighter shape; detailed
-// drill-down comes from the api's REST endpoints.
-func lightSnapshot(s *models.SnapshotPayload) *models.SnapshotPayload {
-	cp := *s
-	cp.Offsets = nil
-	return &cp
 }

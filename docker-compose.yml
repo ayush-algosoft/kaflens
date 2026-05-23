@@ -1,24 +1,14 @@
 name: kaflens
 
-# ---------------------------------------------------------------------------
-# KafLens local stack
-#
-# Brings up the full system end-to-end on a single host:
-#   - Kafka (KRaft mode, no Zookeeper)
-#   - TimescaleDB (Postgres + hypertables for time-series metrics)
-#   - NATS (lightweight pub/sub between collector/api/detector)
-#   - Prometheus (scrapes /metrics from every Go service)
-#   - The three KafLens services: collector, api, detector
-#   - A `traffic` container that produces realistic load + a slow consumer
-#     so the dashboard has interesting data to display
-# ---------------------------------------------------------------------------
+# Full local stack: Kafka (KRaft) + TimescaleDB + NATS + Prometheus +
+# the three KafLens services + a synthetic-workload container.
 
 x-kaflens-env: &kaflens-env
+  KAFLENS_CLUSTER_NAME: local
   KAFLENS_KAFKA_BROKERS: kafka:9092
   KAFLENS_POSTGRES_DSN: postgres://kaflens:kaflens@timescaledb:5432/kaflens?sslmode=disable
   KAFLENS_NATS_URL: nats://nats:4222
   KAFLENS_LOG_LEVEL: info
-  KAFLENS_CLUSTER_NAME: local
 
 services:
   kafka:
@@ -26,15 +16,13 @@ services:
     container_name: kaflens-kafka
     ports:
       - "9092:9092"
-      - "9094:9094"   # external listener (host -> kafka:9094 -> localhost)
     environment:
-      # KRaft mode, single-node combined controller+broker.
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: "broker,controller"
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
-      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094"
-      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
       KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
@@ -54,16 +42,13 @@ services:
     image: timescale/timescaledb:2.17.1-pg16
     container_name: kaflens-timescaledb
     ports:
-      - "5432:5432"
+      - "5432:5432"   # exposed for local psql/integration-test access
     environment:
       POSTGRES_USER: kaflens
       POSTGRES_PASSWORD: kaflens
       POSTGRES_DB: kaflens
     volumes:
       - timescale-data:/var/lib/postgresql/data
-      # We do *not* mount migrations into initdb.d. Each KafLens service runs
-      # its own embedded migrator on startup, which keeps schema management
-      # in one place (Go) and lets CI exercise the exact same path as prod.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kaflens -d kaflens"]
       interval: 5s
@@ -73,10 +58,7 @@ services:
   nats:
     image: nats:2.10-alpine
     container_name: kaflens-nats
-    command: ["-js", "-m", "8222"]
-    ports:
-      - "4222:4222"
-      - "8222:8222"
+    command: ["-m", "8222"]
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
       interval: 5s
@@ -86,8 +68,9 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: kaflens-prometheus
-    ports:
-      - "9090:9090"
+    # Host port intentionally unmapped — Prometheus is reached over the
+    # compose network. Run `docker compose port prometheus 9090` to expose.
+    expose: ["9090"]
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
@@ -141,8 +124,9 @@ services:
       nats: { condition: service_healthy }
     restart: unless-stopped
 
-  # Synthetic workload: produces messages on several topics and runs a
-  # deliberately-slow consumer so the dashboard has lag, hot partitions, etc.
+  # Synthetic workload: produces to several topics with one deliberately
+  # skewed key distribution and one deliberately slow consumer, so the
+  # dashboard surfaces real lag, hot-partition, and rebalance signals.
   traffic:
     image: apache/kafka:3.8.0
     container_name: kaflens-traffic

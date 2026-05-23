@@ -173,10 +173,10 @@ func insertOffsets(ctx context.Context, tx pgx.Tx, rows []models.PartitionOffset
 	}
 	_, err := tx.CopyFrom(ctx,
 		pgx.Identifier{"metric_partition_offsets"},
-		[]string{"ts", "cluster", "topic", "partition", "log_start", "log_end", "messages_in"},
+		[]string{"ts", "cluster", "topic", "partition", "log_end", "messages_in"},
 		pgx.CopyFromSlice(len(rows), func(i int) ([]any, error) {
 			r := rows[i]
-			return []any{r.Ts, r.Cluster, r.Topic, r.Partition, r.LogStart, r.LogEnd, r.MessagesIn}, nil
+			return []any{r.Ts, r.Cluster, r.Topic, r.Partition, r.LogEnd, r.MessagesIn}, nil
 		}),
 	)
 	return err

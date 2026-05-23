@@ -89,8 +89,8 @@ func TestWriteSnapshotAndRead(t *testing.T) {
 			{Cluster: "test", GroupID: "g1", State: "Stable", Members: 1},
 		},
 		Offsets: []models.PartitionOffset{
-			{Ts: now, Cluster: "test", Topic: "orders", Partition: 0, LogStart: 0, LogEnd: 100, MessagesIn: 100},
-			{Ts: now, Cluster: "test", Topic: "orders", Partition: 1, LogStart: 0, LogEnd: 50, MessagesIn: 50},
+			{Ts: now, Cluster: "test", Topic: "orders", Partition: 0, LogEnd: 100, MessagesIn: 100},
+			{Ts: now, Cluster: "test", Topic: "orders", Partition: 1, LogEnd: 50, MessagesIn: 50},
 		},
 		Lags: []models.ConsumerLag{
 			{Ts: now, Cluster: "test", GroupID: "g1", Topic: "orders", Partition: 0, Committed: 90, LogEnd: 100, Lag: 10},

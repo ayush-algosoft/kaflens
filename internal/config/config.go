@@ -33,7 +33,6 @@ type Config struct {
 	PollInterval time.Duration `envconfig:"POLL_INTERVAL" default:"10s"`
 
 	// Detector
-	DetectorInterval     time.Duration `envconfig:"DETECTOR_INTERVAL" default:"15s"`
 	IncidentResolveAfter time.Duration `envconfig:"INCIDENT_RESOLVE_AFTER" default:"2m"`
 
 	// Logging
@@ -47,9 +46,6 @@ func Load() (Config, error) {
 	var c Config
 	if err := envconfig.Process("KAFLENS", &c); err != nil {
 		return Config{}, fmt.Errorf("load config: %w", err)
-	}
-	if len(c.KafkaBrokers) == 0 {
-		return Config{}, fmt.Errorf("KAFLENS_KAFKA_BROKERS must list at least one broker")
 	}
 	return c, nil
 }

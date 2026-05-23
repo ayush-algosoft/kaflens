@@ -49,14 +49,13 @@ type ConsumerGroup struct {
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
 
-// PartitionOffset is a single sample of a partition's log endpoints.
+// PartitionOffset is a single sample of a partition's log end.
 // MessagesIn is the delta against the previous sample (or 0 on the first one).
 type PartitionOffset struct {
 	Ts         time.Time `json:"ts"`
 	Cluster    string    `json:"cluster"`
 	Topic      string    `json:"topic"`
 	Partition  int32     `json:"partition"`
-	LogStart   int64     `json:"log_start"`
 	LogEnd     int64     `json:"log_end"`
 	MessagesIn int64     `json:"messages_in"`
 }
@@ -94,25 +93,19 @@ type GroupStateSample struct {
 // Incident kinds — kept as untyped string constants so they can flow through
 // JSON, SQL, and HTTP without conversion ceremony.
 const (
-	IncidentLagSpike            = "lag_spike"
-	IncidentRebalanceStorm      = "rebalance_storm"
-	IncidentISRShrink           = "isr_shrink"
-	IncidentHotPartition        = "hot_partition"
-	IncidentThroughputCollapse  = "throughput_collapse"
-	IncidentUnderReplicated     = "under_replicated"
+	IncidentLagSpike           = "lag_spike"
+	IncidentRebalanceStorm     = "rebalance_storm"
+	IncidentHotPartition       = "hot_partition"
+	IncidentThroughputCollapse = "throughput_collapse"
+	IncidentUnderReplicated    = "under_replicated"
 )
 
 const (
-	SeverityInfo     = "info"
 	SeverityWarning  = "warning"
 	SeverityCritical = "critical"
 )
 
-const (
-	IncidentOpen         = "open"
-	IncidentAcknowledged = "acknowledged"
-	IncidentResolved     = "resolved"
-)
+const IncidentOpen = "open"
 
 type Incident struct {
 	ID         int64           `json:"id"`

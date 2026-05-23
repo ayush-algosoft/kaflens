@@ -1,18 +1,15 @@
-// Package detector turns time-series metrics into Incident rows.
+// Package detector turns collector snapshots into Incident rows.
 //
 // Each Rule is a small, independently-testable function that examines the
 // current SnapshotPayload (plus history from the store) and returns zero or
-// more proposed incidents. The detector loop:
+// more findings. The detector:
 //
 //   1. Subscribes to NATS "snapshot" events from the collector.
 //   2. On each snapshot, runs every Rule.
-//   3. UpsertOpenIncident-s any findings. Repeating findings refresh the
-//      existing open incident's last_seen_at rather than creating duplicates.
+//   3. Upserts findings into the incidents table. Repeating findings refresh
+//      the existing open incident's last_seen_at instead of creating duplicates.
 //   4. Periodically resolves incidents whose last_seen_at has aged past the
-//      configured threshold — i.e., the condition has cleared.
-//
-// All rules are pure functions of (snapshot, store, time). The split makes
-// them easy to unit-test against fixtures without spinning Kafka up.
+//      configured threshold — i.e., the underlying condition has cleared.
 package detector
 
 import (
@@ -28,17 +25,6 @@ import (
 	"github.com/kaflens/kaflens/internal/storage"
 )
 
-type Detector struct {
-	cluster        string
-	store          *storage.Store
-	bus            *pubsub.Client
-	log            *zap.Logger
-	rules          []Rule
-	resolveAfter   time.Duration
-	resolveTicker  time.Duration
-	Metrics        *Metrics
-}
-
 // Rule examines one snapshot and may return zero or more findings.
 // Implementations should be cheap; the detector loop runs every rule
 // for every snapshot.
@@ -50,19 +36,31 @@ type Rule interface {
 // Finding is a Rule's output shape. The detector translates it into an
 // Incident upsert.
 type Finding struct {
-	Kind     string          // models.Incident*
-	Severity string          // models.Severity*
-	Subject  string          // grouping key; one open incident per subject+kind
+	Kind     string // one of the models.Incident* constants
+	Severity string // one of the models.Severity* constants
+	Subject  string // grouping key; one open incident per (kind, subject)
 	Summary  string
 	Evidence json.RawMessage
 }
 
-func New(cluster string, store *storage.Store, bus *pubsub.Client, log *zap.Logger, resolveAfter time.Duration) *Detector {
+type Detector struct {
+	cluster       string
+	store         *storage.Store
+	bus           *pubsub.Client
+	log           *zap.Logger
+	metrics       *Metrics
+	rules         []Rule
+	resolveAfter  time.Duration
+	resolveTicker time.Duration
+}
+
+func New(cluster string, store *storage.Store, bus *pubsub.Client, log *zap.Logger, metrics *Metrics, resolveAfter time.Duration) *Detector {
 	return &Detector{
 		cluster:       cluster,
 		store:         store,
 		bus:           bus,
 		log:           log,
+		metrics:       metrics,
 		resolveAfter:  resolveAfter,
 		resolveTicker: 30 * time.Second,
 		rules: []Rule{
@@ -112,9 +110,7 @@ func (d *Detector) Run(ctx context.Context) error {
 			}
 			if n > 0 {
 				d.log.Info("resolved stale incidents", zap.Int64("n", n))
-				if d.Metrics != nil {
-					d.Metrics.IncidentsResolved.Add(float64(n))
-				}
+				d.metrics.IncidentsResolved.Add(float64(n))
 			}
 		}
 	}
@@ -125,13 +121,11 @@ func (d *Detector) onSnapshot(ctx context.Context, snap *models.SnapshotPayload,
 		findings, err := rule.Evaluate(ctx, d.store, snap, ts)
 		if err != nil {
 			d.log.Warn("rule eval", zap.String("rule", rule.Name()), zap.Error(err))
-			if d.Metrics != nil {
-				d.Metrics.RuleErrors.WithLabelValues(rule.Name()).Inc()
-			}
+			d.metrics.RuleErrors.WithLabelValues(rule.Name()).Inc()
 			continue
 		}
 		for _, f := range findings {
-			incident := models.Incident{
+			out, created, err := d.store.UpsertOpenIncident(ctx, models.Incident{
 				Cluster:    d.cluster,
 				Kind:       f.Kind,
 				Severity:   f.Severity,
@@ -140,32 +134,25 @@ func (d *Detector) onSnapshot(ctx context.Context, snap *models.SnapshotPayload,
 				Evidence:   f.Evidence,
 				OpenedAt:   ts,
 				LastSeenAt: ts,
-			}
-			out, created, err := d.store.UpsertOpenIncident(ctx, incident)
+			})
 			if err != nil {
 				d.log.Warn("upsert incident", zap.Error(err))
 				continue
 			}
-			if created {
-				d.log.Info("incident opened",
-					zap.String("kind", out.Kind),
-					zap.String("severity", out.Severity),
-					zap.String("subject", out.Subject))
-				if d.Metrics != nil {
-					d.Metrics.IncidentsOpened.WithLabelValues(rule.Name()).Inc()
-				}
+			if !created {
+				continue
+			}
+			d.log.Info("incident opened",
+				zap.String("kind", out.Kind),
+				zap.String("severity", out.Severity),
+				zap.String("subject", out.Subject))
+			d.metrics.IncidentsOpened.WithLabelValues(rule.Name()).Inc()
 
-				// Publish a notification event so the api can push it live.
-				payload, _ := json.Marshal(out)
-				evt := models.Event{
-					Type:    "incident",
-					Cluster: d.cluster,
-					Ts:      ts,
-					Payload: payload,
-				}
-				if err := d.bus.Publish(pubsub.IncidentSubject(d.cluster), evt); err != nil {
-					d.log.Warn("publish incident", zap.Error(err))
-				}
+			payload, _ := json.Marshal(out)
+			if err := d.bus.Publish(pubsub.IncidentSubject(d.cluster), models.Event{
+				Type: "incident", Cluster: d.cluster, Ts: ts, Payload: payload,
+			}); err != nil {
+				d.log.Warn("publish incident", zap.Error(err))
 			}
 		}
 	}

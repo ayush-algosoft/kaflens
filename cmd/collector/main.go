@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -28,13 +29,13 @@ var (
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
-		stderr("config: " + err.Error())
+		fmt.Fprintln(os.Stderr, "config:", err)
 		os.Exit(1)
 	}
 
 	log, err := obs.NewLogger(cfg.LogLevel, cfg.LogJSON, "collector")
 	if err != nil {
-		stderr("logger: " + err.Error())
+		fmt.Fprintln(os.Stderr, "logger:", err)
 		os.Exit(1)
 	}
 	defer log.Sync() //nolint:errcheck
@@ -50,13 +51,11 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	// --- dependencies ------------------------------------------------------
 	store, err := storage.Open(ctx, cfg.PostgresDSN)
 	if err != nil {
 		log.Fatal("postgres", zap.Error(err))
 	}
 	defer store.Close()
-
 	if err := store.Migrate(ctx); err != nil {
 		log.Fatal("migrate", zap.Error(err))
 	}
@@ -73,14 +72,12 @@ func main() {
 	}
 	defer scraper.Close()
 
-	// --- HTTP (metrics + health) ------------------------------------------
 	reg := obs.NewRegistry()
 	metrics := collector.NewMetrics(reg)
 	health := obs.NewHealthState()
 
 	mux := http.NewServeMux()
 	obs.RegisterDefaults(mux, health, reg)
-
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           mux,
@@ -89,11 +86,8 @@ func main() {
 	httpErrCh := make(chan error, 1)
 	go func() { httpErrCh <- obs.RunServer(ctx, httpSrv) }()
 
-	// --- collection loop --------------------------------------------------
-	col := collector.New(cfg.ClusterName, scraper, store, bus, log)
-	col.Metrics = metrics
+	col := collector.New(cfg.ClusterName, scraper, store, bus, log, metrics)
 	health.SetReady(true)
-
 	if err := col.Run(ctx, cfg.PollInterval); err != nil {
 		log.Error("collector exited", zap.Error(err))
 	}
@@ -103,8 +97,4 @@ func main() {
 		log.Error("http server", zap.Error(err))
 	}
 	log.Info("shutdown complete")
-}
-
-func stderr(s string) {
-	_, _ = os.Stderr.WriteString(s + "\n")
 }

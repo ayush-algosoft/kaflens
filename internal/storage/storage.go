@@ -17,7 +17,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -158,6 +157,3 @@ func (s *Store) Migrate(ctx context.Context) error {
 }
 
 var ErrNotFound = errors.New("storage: not found")
-
-// Helper for pgx scans where a row is optional.
-func isNoRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }

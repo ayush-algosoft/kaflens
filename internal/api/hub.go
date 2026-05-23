@@ -82,12 +82,6 @@ func (h *Hub) remove(c *client) {
 	h.mu.Unlock()
 }
 
-func (h *Hub) Count() int {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return len(h.clients)
-}
-
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024 * 16,

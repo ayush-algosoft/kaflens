@@ -76,7 +76,6 @@ CREATE TABLE IF NOT EXISTS metric_partition_offsets (
   cluster       text NOT NULL,
   topic         text NOT NULL,
   partition     int  NOT NULL,
-  log_start     bigint NOT NULL,
   log_end       bigint NOT NULL,
   messages_in   bigint NOT NULL DEFAULT 0   -- delta since previous sample
 );

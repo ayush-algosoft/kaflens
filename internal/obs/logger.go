@@ -4,6 +4,7 @@ package obs
 
 import (
 	"fmt"
+	"os"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -31,12 +32,6 @@ func NewLogger(level string, jsonOut bool, service string) (*zap.Logger, error) 
 		enc = zapcore.NewConsoleEncoder(encCfg)
 	}
 
-	core := zapcore.NewCore(enc, zapcore.AddSync(zapStdout{}), lvl)
+	core := zapcore.NewCore(enc, zapcore.AddSync(os.Stdout), lvl)
 	return zap.New(core, zap.AddCaller(), zap.Fields(zap.String("service", service))), nil
 }
-
-// zapStdout exists only so we can pass an io.Writer-compatible sync target
-// without pulling in zap's bundled file-rotation code.
-type zapStdout struct{}
-
-func (zapStdout) Write(p []byte) (int, error) { return stdoutWrite(p) }

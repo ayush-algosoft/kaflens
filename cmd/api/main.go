@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -27,13 +28,13 @@ var (
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
-		os.Stderr.WriteString("config: " + err.Error() + "\n")
+		fmt.Fprintln(os.Stderr, "config:", err)
 		os.Exit(1)
 	}
 
 	log, err := obs.NewLogger(cfg.LogLevel, cfg.LogJSON, "api")
 	if err != nil {
-		os.Stderr.WriteString("logger: " + err.Error() + "\n")
+		fmt.Fprintln(os.Stderr, "logger:", err)
 		os.Exit(1)
 	}
 	defer log.Sync() //nolint:errcheck

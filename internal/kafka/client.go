@@ -18,11 +18,9 @@ import (
 // Scraper is what the collector calls. Implemented by *AdminClient against a
 // real cluster; tests can plug in a fake.
 type Scraper interface {
-	ClusterID(ctx context.Context) (string, int32, error) // cluster id + controller broker id
 	Brokers(ctx context.Context) ([]models.Broker, error)
 	Topics(ctx context.Context) ([]models.Topic, []models.Partition, error)
 	LogEndOffsets(ctx context.Context, topics []string) (map[TopicPartition]int64, error)
-	LogStartOffsets(ctx context.Context, topics []string) (map[TopicPartition]int64, error)
 	ConsumerGroups(ctx context.Context) ([]models.ConsumerGroup, error)
 	ConsumerGroupOffsets(ctx context.Context, group string) (map[TopicPartition]int64, error)
 	Close()
@@ -71,14 +69,6 @@ func (a *AdminClient) Close() {
 		return
 	}
 	a.cl.Close()
-}
-
-func (a *AdminClient) ClusterID(ctx context.Context) (string, int32, error) {
-	md, err := a.adm.BrokerMetadata(ctx)
-	if err != nil {
-		return "", 0, err
-	}
-	return md.Cluster, md.Controller, nil
 }
 
 func (a *AdminClient) Brokers(ctx context.Context) ([]models.Broker, error) {
@@ -148,21 +138,6 @@ func (a *AdminClient) LogEndOffsets(ctx context.Context, topics []string) (map[T
 		return map[TopicPartition]int64{}, nil
 	}
 	off, err := a.adm.ListEndOffsets(ctx, topics...)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[TopicPartition]int64, 64)
-	off.Each(func(o kadm.ListedOffset) {
-		out[TP(o.Topic, o.Partition)] = o.Offset
-	})
-	return out, nil
-}
-
-func (a *AdminClient) LogStartOffsets(ctx context.Context, topics []string) (map[TopicPartition]int64, error) {
-	if len(topics) == 0 {
-		return map[TopicPartition]int64{}, nil
-	}
-	off, err := a.adm.ListStartOffsets(ctx, topics...)
 	if err != nil {
 		return nil, err
 	}
